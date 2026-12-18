@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Check,
   Code2,
+  Copy,
   Download,
   ExternalLink,
   FolderGit2,
@@ -107,6 +108,7 @@ export function GitHubIntegrationSection({
     text: string;
     url?: string;
   } | null>(null);
+  const [copiedCallback, setCopiedCallback] = useState<boolean>(false);
 
   const popupRef = useRef<Window | null>(null);
   const pollTimerRef = useRef<number | null>(null);
@@ -233,11 +235,13 @@ export function GitHubIntegrationSection({
     };
   }, [fetchAuthenticatedProfile, stopPolling]);
 
-  const handleConnectGitHub = async () => {
+  const handleConnectGitHub = async (switchAccount = false) => {
     setStatusMessage(null);
     setConnecting(true);
     try {
-      const response = await fetch('/api/auth/url', { credentials: 'include' });
+      const response = await fetch(switchAccount ? '/api/auth/url?switch=1' : '/api/auth/url', {
+        credentials: 'include',
+      });
       const payload = (await response.json()) as { url?: string; error?: string };
       if (!response.ok || !payload.url) {
         setConnecting(false);
@@ -272,6 +276,17 @@ export function GitHubIntegrationSection({
     } catch {
       setConnecting(false);
       setStatusMessage({ type: 'error', text: 'Ошибка при запуске авторизации GitHub.' });
+    }
+  };
+
+  const handleCopyCallbackUrl = async () => {
+    if (!callbackUrl) return;
+    try {
+      await navigator.clipboard.writeText(callbackUrl);
+      setCopiedCallback(true);
+      window.setTimeout(() => setCopiedCallback(false), 2000);
+    } catch {
+      // ignore clipboard errors
     }
   };
 
@@ -442,14 +457,24 @@ export function GitHubIntegrationSection({
               </div>
 
               {connected && (
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  Выйти
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleConnectGitHub(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-sky-700 dark:text-sky-400 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    Сменить
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    Выйти
+                  </button>
+                </div>
               )}
             </div>
 
@@ -536,7 +561,7 @@ export function GitHubIntegrationSection({
               <div className="space-y-4">
                 <button
                   type="button"
-                  onClick={handleConnectGitHub}
+                  onClick={() => handleConnectGitHub(false)}
                   disabled={connecting}
                   className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-slate-900 dark:bg-sky-700 text-white text-sm font-semibold hover:bg-slate-800 dark:hover:bg-sky-600 transition-colors disabled:opacity-60 cursor-pointer"
                 >
@@ -544,23 +569,52 @@ export function GitHubIntegrationSection({
                   {connecting ? 'Ожидание авторизации...' : 'Подключить GitHub'}
                 </button>
 
-                {!oauthConfigured && callbackUrl && (
-                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 space-y-1.5">
-                    <p className="font-semibold text-slate-800 dark:text-slate-200">
-                      Для записи в GitHub через OAuth:
-                    </p>
-                    <p>
-                      Укажите Callback URL в GitHub OAuth App:
-                      <code className="block mt-1 p-1.5 rounded bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono-tabular text-[11px] break-all">
-                        {callbackUrl}
-                      </code>
-                    </p>
-                    <p>
-                      И добавьте <code className="font-mono-tabular">GITHUB_CLIENT_ID</code> и{' '}
-                      <code className="font-mono-tabular">GITHUB_CLIENT_SECRET</code> в Settings →
-                      Secrets.
-                    </p>
-                  </div>
+                <button
+                  type="button"
+                  onClick={() => handleConnectGitHub(true)}
+                  disabled={connecting}
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-60 cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Выбрать другой аккаунт GitHub
+                </button>
+
+                {callbackUrl && (
+                  <details
+                    open={!oauthConfigured}
+                    className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 space-y-2"
+                  >
+                    <summary className="font-semibold text-slate-800 dark:text-slate-200 cursor-pointer">
+                      Привязка нового GitHub (Callback URL для OAuth App)
+                    </summary>
+                    <div className="pt-2 space-y-2">
+                      <p>
+                        В настройках нового GitHub OAuth App укажите Authorization callback URL:
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <code className="flex-1 p-1.5 rounded bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono-tabular text-[11px] break-all">
+                          {callbackUrl}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={handleCopyCallbackUrl}
+                          className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 shrink-0 cursor-pointer"
+                          title="Скопировать Callback URL"
+                        >
+                          {copiedCallback ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-600" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      </div>
+                      <p>
+                        Затем обновите <code className="font-mono-tabular">GITHUB_CLIENT_ID</code> и{' '}
+                        <code className="font-mono-tabular">GITHUB_CLIENT_SECRET</code> в Settings →
+                        Secrets.
+                      </p>
+                    </div>
+                  </details>
                 )}
               </div>
             )}

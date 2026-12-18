@@ -88,7 +88,7 @@ app.get('/api/auth/config', (_req, res) => {
   });
 });
 
-app.get('/api/auth/url', (_req, res) => {
+app.get('/api/auth/url', (req, res) => {
   const { clientId, clientSecret } = getGitHubOAuthCredentials();
   if (!clientId || !clientSecret) {
     res.status(400).json({
@@ -96,6 +96,13 @@ app.get('/api/auth/url', (_req, res) => {
         'Необходимо задать оба параметра (GITHUB_CLIENT_ID и GITHUB_CLIENT_SECRET) в Settings > Secrets.',
     });
     return;
+  }
+
+  const switchAccount = req.query['switch'] === '1';
+  if (switchAccount) {
+    const sid = req.cookies?.[SESSION_COOKIE_NAME] as string | undefined;
+    deleteSessionToken(sid);
+    res.clearCookie(SESSION_COOKIE_NAME, BASE_COOKIE_OPTIONS);
   }
 
   const { state, nonce } = createOAuthState();
@@ -110,6 +117,7 @@ app.get('/api/auth/url', (_req, res) => {
     response_type: 'code',
     scope: GITHUB_SCOPE,
     state,
+    ...(switchAccount ? { prompt: 'select_account' } : {}),
   });
   res.json({ url: `${GITHUB_AUTHORIZE_URL}?${params.toString()}` });
 });
