@@ -186,7 +186,7 @@ export function StaffDirectorySection({
                     <Sparkles className="w-4 h-4" />
                     <span>Особое признание студентов</span>
                     <span aria-hidden="true">·</span>
-                    <span>Иностранный язык</span>
+                    <span>{featuredTeacher.subject}</span>
                   </div>
                   <div className="mt-5 flex items-start gap-4">
                     <StaffAvatar
